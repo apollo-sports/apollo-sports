@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>2026 Week 14 — every FBS game (10 games)</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff; --fg: #1a1a1a; --muted: #6b7280; --border: #e5e7eb;
+    --stripe: #f9fafb; --accent: #2563eb; --accent-bg: #eff6ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111827; --fg: #e5e7eb; --muted: #9ca3af; --border: #374151;
+      --stripe: #1a2333; --accent: #60a5fa; --accent-bg: #1e293b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px; background: var(--bg); color: var(--fg);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 24px 0 4px; }
+  .caption { color: var(--muted); margin: 0 0 16px; font-size: 13px; }
+  a { color: var(--accent); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  input#search, select#conference-filter {
+    padding: 8px 10px;
+    border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg);
+    font-size: 14px;
+  }
+  input#search { width: 100%; max-width: 320px; }
+  select#conference-filter { max-width: 220px; }
+  .table-wrap {
+    overflow-x: auto; border: 1px solid var(--border); border-radius: 8px;
+    scrollbar-width: auto; scrollbar-color: var(--muted) var(--stripe);
+  }
+  /* Issue #121: a wide table (e.g. key-players.html's 28 columns) is only scrollable by trackpad
+     gesture or Shift+wheel by default -- a mouse-only user (no trackpad, e.g. on Linux) has no way to
+     reach the hidden/overlay scrollbar most browsers use. Explicit ::-webkit-scrollbar styling opts
+     Chromium/WebKit out of overlay scrollbars entirely, so a real, always-visible, click-and-drag
+     scrollbar renders instead; scrollbar-width/-color above does the same for Firefox. */
+  .table-wrap::-webkit-scrollbar { height: 12px; }
+  .table-wrap::-webkit-scrollbar-track { background: var(--stripe); }
+  .table-wrap::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 6px; }
+  .table-wrap::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+  table { border-collapse: collapse; width: 100%; min-width: 640px; }
+  th, td { padding: 8px 12px; text-align: left; white-space: nowrap; }
+  td { border-top: 1px solid var(--border); }
+  tbody tr:nth-child(even) { background: var(--stripe); }
+  tbody tr[hidden] { display: none; }
+  th {
+    position: sticky; top: 0; background: var(--accent-bg); color: var(--accent);
+    cursor: pointer; user-select: none; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  th:hover { text-decoration: underline; }
+  th.num { text-align: right; }
+  th::after { content: ""; margin-left: 4px; opacity: 0.5; }
+  th[data-sort-dir="asc"]::after { content: "▲"; opacity: 1; }
+  th[data-sort-dir="desc"]::after { content: "▼"; opacity: 1; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .empty, .placeholder { padding: 16px; color: var(--muted); text-align: center; }
+  .placeholder { border: 1px dashed var(--border); border-radius: 8px; font-size: 14px; }
+  .page-footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+  .page-nav { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 16px; font-size: 13px; }
+  .page-nav a { text-decoration: none; }
+  .page-nav a:hover { text-decoration: underline; }
+  .chip-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px;
+  }
+  .chip {
+    display: block; border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px;
+    color: inherit; text-decoration: none; background: var(--stripe);
+  }
+  .chip:hover { border-color: var(--accent); }
+  .chip-status { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+  .chip-team { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+  .chip-team + .chip-team { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 8px; }
+  .chip-logo { width: 24px; height: 24px; object-fit: contain; flex: none; }
+  .chip-name { flex: 1; font-size: 14px; }
+  .chip-rank { color: var(--muted); font-size: 12px; margin-right: 2px; }
+  .chip-record { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .chip-score { font-variant-numeric: tabular-nums; font-weight: 600; margin-left: 8px; }
+  .matchup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 20px; }
+  .team-card { border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; background: var(--stripe); }
+  .team-card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .team-card-logo { width: 32px; height: 32px; object-fit: contain; flex: none; }
+  .team-card-name { font-size: 16px; font-weight: 700; }
+  .team-card-record { color: var(--muted); font-size: 13px; margin-left: auto; white-space: nowrap; }
+  .stat-row { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 13px; }
+  .stat-row + .stat-row { border-top: 1px solid var(--border); }
+  .stat-label { color: var(--muted); }
+  .stat-value { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+  .section-title {
+    font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 4px 0 10px;
+  }
+  .compare-table th, .compare-table td { text-align: right; }
+  .compare-table th:first-child, .compare-table td:first-child { text-align: left; }
+  .box-score { border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 20px; }
+  .box-score-teams { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .box-score-logo { width: 26px; height: 26px; object-fit: contain; }
+  .box-row {
+    display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; padding: 5px 0;
+    font-size: 13px; align-items: baseline;
+  }
+  .box-row + .box-row { border-top: 1px solid var(--border); }
+  .box-value-home { text-align: left; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .box-value-away { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .box-label { text-align: center; color: var(--muted); white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<h1>2026 Week 14 — every FBS game (10 games)</h1>
+<p class="caption">Generated by Apollo — 10 games shown.</p>
+<div class="controls">
+<input id="search" type="text" placeholder="Filter by team name…">
+<select id="conference-filter"><option value="">All Conferences</option><option value="acc">ACC</option><option value="american athletic">American Athletic</option><option value="big 12">Big 12</option><option value="big ten">Big Ten</option><option value="conference usa">Conference USA</option><option value="mid-american">Mid-American</option><option value="mountain west">Mountain West</option><option value="pac-12">Pac-12</option><option value="sec">SEC</option><option value="sun belt">Sun Belt</option></select>
+</div>
+<div class="table-wrap">
+<table id="report-table" class="report-table">
+<thead><tr><th data-column="home_location">Home</th><th data-column="away_location">Away</th><th class="num" data-column="home_ap_rank">Home Rank</th><th class="num" data-column="away_ap_rank">Away Rank</th><th class="num" data-column="home_pass_rate">Home Pass %</th><th class="num" data-column="away_pass_rate">Away Pass %</th><th class="num" data-column="exp_margin">Our Margin</th><th class="num" data-column="home_win_prob">Home Win %</th><th class="num" data-column="exp_total">Our Total</th><th class="num" data-column="home_injury_adjustment">Home Inj Adj</th><th class="num" data-column="away_injury_adjustment">Away Inj Adj</th><th class="num" data-column="market_exp_margin">Market Margin</th><th class="num" data-column="market_exp_total">Market Total</th><th class="num" data-column="market_home_moneyline">Home ML</th><th class="num" data-column="market_away_moneyline">Away ML</th><th data-column="logged_at">Logged At</th></tr></thead>
+<tbody>
+<tr data-teams="liberty jacksonville state" data-conference="conference usa|conference usa"><td data-sort="Liberty">Liberty</td><td data-sort="Jacksonville State">Jacksonville State</td><td class="num" data-sort="22">#22</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="0.489362">49%</td><td class="num" data-sort="4.676193">4.7</td><td class="num" data-sort="0.601909">60%</td><td class="num" data-sort="55.347699">55.3</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td data-sort="2026-11-30T14:06:11.847744+00:00">2026-11-30 14:06:11</td></tr><tr data-teams="georgia southern louisiana tech" data-conference="sun belt|sun belt"><td data-sort="Georgia Southern">Georgia Southern</td><td data-sort="Louisiana Tech">Louisiana Tech</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="3.535277">3.5</td><td class="num" data-sort="0.577410">58%</td><td class="num" data-sort="54.430668">54.4</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="3.000000">3.0</td><td class="num" data-sort="51.500000">51.5</td><td class="num" data-sort="-160.000000">-160</td><td class="num" data-sort="136.000000">+136</td><td data-sort="2026-11-30T14:06:11.847744+00:00">2026-11-30 14:06:11</td></tr><tr data-teams="utah texas tech" data-conference="big 12|big 12"><td data-sort="Utah">Utah</td><td data-sort="Texas Tech">Texas Tech</td><td class="num" data-sort="02">#2</td><td class="num" data-sort="08">#8</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="0.455243">0.5</td><td class="num" data-sort="0.510031">51%</td><td class="num" data-sort="58.713998">58.7</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="2.500000">2.5</td><td class="num" data-sort="61.500000">61.5</td><td class="num" data-sort="-141.500000">-142</td><td class="num" data-sort="120.000000">+120</td><td data-sort="2026-11-30T14:06:11.847744+00:00">2026-11-30 14:06:11</td></tr><tr data-teams="boise state san diego state" data-conference="pac-12|pac-12"><td data-sort="Boise State">Boise State</td><td data-sort="San Diego State">San Diego State</td><td class="num" data-sort="23">#23</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="4.727765">4.7</td><td class="num" data-sort="0.603008">60%</td><td class="num" data-sort="52.195328">52.2</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="16.000000">16.0</td><td class="num" data-sort="58.000000">58.0</td><td class="num" data-sort="-700.000000">-700</td><td class="num" data-sort="510.000000">+510</td><td data-sort="2026-11-30T14:06:11.847744+00:00">2026-11-30 14:06:11</td></tr><tr data-teams="new mexico north dakota state" data-conference="mountain west|mountain west"><td data-sort="New Mexico">New Mexico</td><td data-sort="North Dakota State">North Dakota State</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="0.359375">36%</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="7.000000">7.0</td><td class="num" data-sort="39.500000">39.5</td><td class="num" data-sort="-275.000000">-275</td><td class="num" data-sort="225.000000">+225</td><td data-sort="2026-11-30T14:06:11.847744+00:00">2026-11-30 14:06:11</td></tr><tr data-teams="miami wake forest" data-conference="acc|acc"><td data-sort="Miami">Miami</td><td data-sort="Wake Forest">Wake Forest</td><td class="num" data-sort="04">#4</td><td class="num" data-sort="07">#7</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="12.375528">12.4</td><td class="num" data-sort="0.752876">75%</td><td class="num" data-sort="51.251796">51.3</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="3.000000">3.0</td><td class="num" data-sort="58.500000">58.5</td><td class="num" data-sort="-160.000000">-160</td><td class="num" data-sort="135.000000">+135</td><td data-sort="2026-11-30T14:06:11.847744+00:00">2026-11-30 14:06:11</td></tr><tr data-teams="buffalo toledo" data-conference="mid-american|mid-american"><td data-sort="Buffalo">Buffalo</td><td data-sort="Toledo">Toledo</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="-1.185585">-1.2</td><td class="num" data-sort="0.473893">47%</td><td class="num" data-sort="53.874826">53.9</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="-7.500000">-7.5</td><td class="num" data-sort="49.500000">49.5</td><td class="num" data-sort="245.000000">+245</td><td class="num" data-sort="-300.000000">-300</td><td data-sort="2026-11-30T14:06:11.847744+00:00">2026-11-30 14:06:11</td></tr><tr data-teams="georgia texas" data-conference="sec|sec"><td data-sort="Georgia">Georgia</td><td data-sort="Texas">Texas</td><td class="num" data-sort="01">#1</td><td class="num" data-sort="05">#5</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="3.866384">3.9</td><td class="num" data-sort="0.584556">58%</td><td class="num" data-sort="53.815004">53.8</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="9.500000">9.5</td><td class="num" data-sort="44.500000">44.5</td><td class="num" data-sort="-340.000000">-340</td><td class="num" data-sort="274.000000">+274</td><td data-sort="2026-11-30T14:06:11.847744+00:00">2026-11-30 14:06:11</td></tr><tr data-teams="ucla indiana" data-conference="big ten|big ten"><td data-sort="UCLA">UCLA</td><td data-sort="Indiana">Indiana</td><td class="num" data-sort="15">#15</td><td class="num" data-sort="10">#10</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="-10.849693">-10.8</td><td class="num" data-sort="0.274490">27%</td><td class="num" data-sort="53.068216">53.1</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="14.000000">14.0</td><td class="num" data-sort="39.000000">39.0</td><td class="num" data-sort="428.000000">+428</td><td class="num" data-sort="-570.000000">-570</td><td data-sort="2026-11-30T14:06:11.847744+00:00">2026-11-30 14:06:11</td></tr><tr data-teams="utsa north texas" data-conference="american athletic|american athletic"><td data-sort="UTSA">UTSA</td><td data-sort="North Texas">North Texas</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="7.076920">7.1</td><td class="num" data-sort="0.652063">65%</td><td class="num" data-sort="56.295516">56.3</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="0.000000">0.0</td><td class="num" data-sort="7.500000">7.5</td><td class="num" data-sort="54.500000">54.5</td><td class="num" data-sort="-300.000000">-300</td><td class="num" data-sort="245.000000">+245</td><td data-sort="2026-11-30T14:06:11.847744+00:00">2026-11-30 14:06:11</td></tr>
+</tbody>
+</table>
+</div>
+<script>
+(function () {
+  var search = document.getElementById("search");
+  var conferenceFilter = document.getElementById("conference-filter");
+
+  Array.prototype.forEach.call(document.querySelectorAll("table.report-table"), function (table) {
+  var tbody = table.tBodies[0];
+  var headers = table.tHead.rows[0].cells;
+  Array.prototype.forEach.call(headers, function (th, colIndex) {
+    th.addEventListener("click", function () {
+      var dir = th.getAttribute("data-sort-dir") === "asc" ? "desc" : "asc";
+      Array.prototype.forEach.call(headers, function (h) { h.removeAttribute("data-sort-dir"); });
+      th.setAttribute("data-sort-dir", dir);
+
+      var rows = Array.prototype.slice.call(tbody.rows);
+      rows.sort(function (a, b) {
+        var av = a.cells[colIndex].getAttribute("data-sort");
+        var bv = b.cells[colIndex].getAttribute("data-sort");
+        var aEmpty = av === "", bEmpty = bv === "";
+        if (aEmpty && bEmpty) return 0;
+        if (aEmpty) return 1;   // nulls always sort last
+        if (bEmpty) return -1;
+        var an = parseFloat(av), bn = parseFloat(bv);
+        var cmp = !isNaN(an) && !isNaN(bn) ? an - bn : av.localeCompare(bv);
+        return dir === "asc" ? cmp : -cmp;
+      });
+      rows.forEach(function (row) { tbody.appendChild(row); });
+    });
+  });
+  });
+
+  function applyFilters() {
+    var needle = search.value.trim().toLowerCase();
+    var conference = conferenceFilter ? conferenceFilter.value : "";
+    Array.prototype.forEach.call(document.querySelectorAll("table.report-table tbody tr"), function (row) {
+      var teams = row.getAttribute("data-teams") || "";
+      var matchesSearch = needle.length === 0 || teams.indexOf(needle) !== -1;
+      var matchesConference = true;
+      if (conference !== "") {
+        var conferences = (row.getAttribute("data-conference") || "").split("|");
+        matchesConference = conferences.indexOf(conference) !== -1;
+      }
+      row.hidden = !(matchesSearch && matchesConference);
+    });
+  }
+
+  search.addEventListener("input", applyFilters);
+  if (conferenceFilter) { conferenceFilter.addEventListener("change", applyFilters); }
+})();
+</script>
+<footer class="page-footer">Published 2026-11-30 08:07 CST</footer>
+</body>
+</html>
